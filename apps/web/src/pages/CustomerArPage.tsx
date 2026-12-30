@@ -16,6 +16,7 @@ interface PublicArConfig {
     previewImageUrl: string;
   };
   imageAspectRatio: number;
+  videoAspectRatio: number;
   placement: {
     normX: number;
     normY: number;
@@ -23,6 +24,7 @@ interface PublicArConfig {
     normHeight: number;
     rotationDeg: number;
     scale: number;
+    fitMode?: 'CONTAIN' | 'COVER' | 'CUSTOM_CROP';
     autoplay: boolean;
     mutedByDefault: boolean;
     loop: boolean;

@@ -27,13 +27,16 @@ export function PlacementEditor({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const dragState = useRef<{
-    mode: 'move' | 'resize';
+    mode: 'move' | 'nw' | 'ne' | 'sw' | 'se';
     startX: number;
     startY: number;
     startCfg: UpdatePlacementInput;
   } | null>(null);
 
-  const handlePointerDown = (e: React.PointerEvent, mode: 'move' | 'resize') => {
+  const handlePointerDown = (
+    e: React.PointerEvent,
+    mode: 'move' | 'nw' | 'ne' | 'sw' | 'se'
+  ) => {
     e.stopPropagation();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     dragState.current = {
@@ -50,8 +53,9 @@ export function PlacementEditor({
     const dx = (e.clientX - dragState.current.startX) / rect.width;
     const dy = (e.clientY - dragState.current.startY) / rect.height;
     const s = dragState.current.startCfg;
+    const mode = dragState.current.mode;
 
-    if (dragState.current.mode === 'move') {
+    if (mode === 'move') {
       const nextX = Math.max(0, Math.min(1 - s.normWidth, s.normX + dx));
       const nextY = Math.max(0, Math.min(1 - s.normHeight, s.normY + dy));
       setCfg((prev) => ({
@@ -59,19 +63,45 @@ export function PlacementEditor({
         normX: Number(nextX.toFixed(4)),
         normY: Number(nextY.toFixed(4)),
       }));
-    } else {
-      const nextW = Math.max(0.08, Math.min(1 - s.normX, s.normWidth + dx));
-      let nextH = Math.max(0.08, Math.min(1 - s.normY, s.normHeight + dy));
-      if (s.aspectLocked && s.normWidth > 0) {
-        const ratio = s.normHeight / s.normWidth;
-        nextH = Math.max(0.08, Math.min(1 - s.normY, nextW * ratio));
-      }
-      setCfg((prev) => ({
-        ...prev,
-        normWidth: Number(nextW.toFixed(4)),
-        normHeight: Number(nextH.toFixed(4)),
-      }));
+      return;
     }
+
+    let nextX = s.normX;
+    let nextY = s.normY;
+    let nextW = s.normWidth;
+    let nextH = s.normHeight;
+
+    if (mode.includes('e')) {
+      nextW = Math.max(0.08, Math.min(1 - s.normX, s.normWidth + dx));
+    }
+    if (mode.includes('w')) {
+      const maxDx = s.normWidth - 0.08;
+      const clampedDx = Math.max(-s.normX, Math.min(maxDx, dx));
+      nextX = s.normX + clampedDx;
+      nextW = s.normWidth - clampedDx;
+    }
+    if (mode.includes('s')) {
+      nextH = Math.max(0.08, Math.min(1 - s.normY, s.normHeight + dy));
+    }
+    if (mode.includes('n')) {
+      const maxDy = s.normHeight - 0.08;
+      const clampedDy = Math.max(-s.normY, Math.min(maxDy, dy));
+      nextY = s.normY + clampedDy;
+      nextH = s.normHeight - clampedDy;
+    }
+
+    if (s.aspectLocked && s.normWidth > 0) {
+      const ratio = s.normHeight / s.normWidth;
+      nextH = Math.max(0.08, Math.min(1 - nextY, nextW * ratio));
+    }
+
+    setCfg((prev) => ({
+      ...prev,
+      normX: Number(nextX.toFixed(4)),
+      normY: Number(nextY.toFixed(4)),
+      normWidth: Number(nextW.toFixed(4)),
+      normHeight: Number(nextH.toFixed(4)),
+    }));
   };
 
   const handlePointerUp = () => {
@@ -212,9 +242,21 @@ export function PlacementEditor({
                 </div>
               )}
 
-              {/* Bottom-Right Resize Handle */}
+              {/* 4-Corner Resize Handles */}
               <div
-                onPointerDown={(e) => handlePointerDown(e, 'resize')}
+                onPointerDown={(e) => handlePointerDown(e, 'nw')}
+                className="absolute -top-1.5 -left-1.5 w-3.5 h-3.5 bg-blue-600 border-2 border-white rounded-sm cursor-nwse-resize"
+              />
+              <div
+                onPointerDown={(e) => handlePointerDown(e, 'ne')}
+                className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 bg-blue-600 border-2 border-white rounded-sm cursor-nesw-resize"
+              />
+              <div
+                onPointerDown={(e) => handlePointerDown(e, 'sw')}
+                className="absolute -bottom-1.5 -left-1.5 w-3.5 h-3.5 bg-blue-600 border-2 border-white rounded-sm cursor-nesw-resize"
+              />
+              <div
+                onPointerDown={(e) => handlePointerDown(e, 'se')}
                 className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-blue-600 border-2 border-white rounded-sm cursor-nwse-resize"
               />
             </div>
