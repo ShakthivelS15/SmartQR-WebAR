@@ -1,0 +1,270 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  OPERATOR
+  VIEWER
+}
+
+enum InvitationCategory {
+  WEDDING
+  ENGAGEMENT
+  BIRTHDAY
+  RECEPTION
+  BABY_SHOWER
+  CORPORATE
+  CUSTOM
+}
+
+enum InvitationStatus {
+  DRAFT
+  PROCESSING
+  READY
+  PUBLISHED
+  ARCHIVED
+  FAILED
+}
+
+enum VideoFitMode {
+  CONTAIN
+  COVER
+  CUSTOM_CROP
+}
+
+enum TrackingLostBehavior {
+  PAUSE
+  HIDE
+  KEEP_PLAYING
+}
+
+enum JobType {
+  IMAGE_PROCESS
+  VIDEO_PROCESS
+  MINDAR_COMPILE
+  QR_GENERATE
+}
+
+enum JobStatus {
+  PENDING
+  ACTIVE
+  COMPLETED
+  FAILED
+}
+
+enum AnalyticsEventType {
+  QR_SCAN
+  AR_INIT_SUCCESS
+  AR_INIT_FAIL
+  TARGET_FOUND
+  TARGET_LOST
+  VIDEO_PLAY
+  VIDEO_COMPLETE
+}
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String       @unique
+  passwordHash String       @map("password_hash")
+  name         String
+  role         UserRole     @default(OPERATOR)
+  isActive     Boolean      @default(true) @map("is_active")
+  invitations  Invitation[]
+  auditLogs    AuditLog[]
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+model Invitation {
+  id               String               @id @default(uuid()) @db.Uuid
+  ownerId          String               @map("owner_id") @db.Uuid
+  owner            User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title            String
+  slug             String               @unique
+  category         InvitationCategory   @default(WEDDING)
+  status           InvitationStatus     @default(DRAFT)
+  customerName     String               @map("customer_name")
+  eventDate        DateTime?            @map("event_date")
+  eventVenue       String?              @map("event_venue")
+  eventDetails     String?              @map("event_details")
+  physicalWidthIn  Float                @default(5.0) @map("physical_width_in")
+  physicalHeightIn Float                @default(7.0) @map("physical_height_in")
+  version          Int                  @default(1)
+  image            InvitationImage?
+  video            InvitationVideo?
+  arTarget         ArTarget?
+  arConfiguration  ArConfiguration?
+  qrCode           QrCode?
+  publishedExp     PublishedExperience?
+  analytics        Analytics[]
+  processingJobs   ProcessingJob[]
+  auditLogs        AuditLog[]
+  createdAt        DateTime             @default(now()) @map("created_at")
+  updatedAt        DateTime             @updatedAt @map("updated_at")
+
+  @@index([ownerId])
+  @@index([status])
+  @@map("invitations")
+}
+
+model InvitationImage {
+  id           String     @id @default(uuid()) @db.Uuid
+  invitationId String     @unique @map("invitation_id") @db.Uuid
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  storageKey   String     @map("storage_key")
+  previewKey   String?    @map("preview_key")
+  mimeType     String     @map("mime_type")
+  width        Int
+  height       Int
+  aspectRatio  Float      @map("aspect_ratio")
+  fileSize     Int        @map("file_size")
+  checksum     String
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@map("invitation_images")
+}
+
+model InvitationVideo {
+  id           String     @id @default(uuid()) @db.Uuid
+  invitationId String     @unique @map("invitation_id") @db.Uuid
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  storageKey   String     @map("storage_key")
+  thumbnailKey String?    @map("thumbnail_key")
+  mimeType     String     @map("mime_type")
+  width        Int
+  height       Int
+  aspectRatio  Float      @map("aspect_ratio")
+  durationSec  Float      @map("duration_sec")
+  fileSize     Int        @map("file_size")
+  status       JobStatus  @default(PENDING)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@map("invitation_videos")
+}
+
+model ArTarget {
+  id             String     @id @default(uuid()) @db.Uuid
+  invitationId   String     @unique @map("invitation_id") @db.Uuid
+  invitation     Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  mindFileKey    String?    @map("mind_file_key")
+  qualityScore   Float?     @map("quality_score")
+  qualityNotes   String?    @map("quality_notes")
+  status         JobStatus  @default(PENDING)
+  compiledAt     DateTime?  @map("compiled_at")
+  errorMessage   String?    @map("error_message")
+  version        Int        @default(1)
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  @@map("ar_targets")
+}
+
+model ArConfiguration {
+  id                   String               @id @default(uuid()) @db.Uuid
+  invitationId         String               @unique @map("invitation_id") @db.Uuid
+  invitation           Invitation           @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  normX                Float                @default(0.1) @map("norm_x")
+  normY                Float                @default(0.1) @map("norm_y")
+  normWidth            Float                @default(0.8) @map("norm_width")
+  normHeight           Float                @default(0.45) @map("norm_height")
+  rotationDeg          Float                @default(0.0) @map("rotation_deg")
+  scale                Float                @default(1.0)
+  aspectLocked         Boolean              @default(true) @map("aspect_locked")
+  fitMode              VideoFitMode         @default(CONTAIN) @map("fit_mode")
+  autoplay             Boolean              @default(true)
+  mutedByDefault       Boolean              @default(true) @map("muted_by_default")
+  loop                 Boolean              @default(true)
+  trackingLostBehavior TrackingLostBehavior @default(PAUSE) @map("tracking_lost_behavior")
+  createdAt            DateTime             @default(now()) @map("created_at")
+  updatedAt            DateTime             @updatedAt @map("updated_at")
+
+  @@map("ar_configurations")
+}
+
+model QrCode {
+  id             String     @id @default(uuid()) @db.Uuid
+  invitationId   String     @unique @map("invitation_id") @db.Uuid
+  invitation     Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  targetUrl      String     @map("target_url")
+  pngKey         String?    @map("png_key")
+  svgKey         String?    @map("svg_key")
+  errorLevel     String     @default("H") @map("error_level")
+  version        Int        @default(1)
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  @@map("qr_codes")
+}
+
+model PublishedExperience {
+  id           String     @id @default(uuid()) @db.Uuid
+  invitationId String     @unique @map("invitation_id") @db.Uuid
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  slug         String     @unique
+  isActive     Boolean    @default(true) @map("is_active")
+  configJson   Json       @map("config_json")
+  publishedAt  DateTime   @default(now()) @map("published_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@map("published_experiences")
+}
+
+model Analytics {
+  id           String             @id @default(uuid()) @db.Uuid
+  invitationId String             @map("invitation_id") @db.Uuid
+  invitation   Invitation         @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  eventType    AnalyticsEventType @map("event_type")
+  visitorHash  String?            @map("visitor_hash")
+  deviceType   String?            @map("device_type")
+  browser      String?            @map("browser")
+  os           String?            @map("os")
+  metadata     Json?
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  @@index([invitationId, eventType, createdAt])
+  @@map("analytics")
+}
+
+model ProcessingJob {
+  id           String     @id @default(uuid()) @db.Uuid
+  invitationId String     @map("invitation_id") @db.Uuid
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  jobType      JobType    @map("job_type")
+  status       JobStatus  @default(PENDING)
+  bullJobId    String?    @map("bull_job_id")
+  attempts     Int        @default(0)
+  errorMessage String?    @map("error_message")
+  payload      Json?
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  @@index([invitationId, jobType])
+  @@index([status])
+  @@map("processing_jobs")
+}
+
+model AuditLog {
+  id           String      @id @default(uuid()) @db.Uuid
+  userId       String?     @map("user_id") @db.Uuid
+  user         User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  invitationId String?     @map("invitation_id") @db.Uuid
+  invitation   Invitation? @relation(fields: [invitationId], references: [id], onDelete: SetNull)
+  action       String
+  details      Json?
+  ipAddress    String?     @map("ip_address")
+  createdAt    DateTime    @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([invitationId, createdAt])
+  @@map("audit_logs")
+}
