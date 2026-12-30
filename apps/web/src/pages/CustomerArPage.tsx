@@ -48,7 +48,7 @@ export function CustomerArPage() {
   const { slug } = useParams<{ slug: string }>();
   const [config, setConfig] = useState<PublicArConfig | null>(null);
   const [error, setError] = useState('');
-  const [started, setStarted] = useState(false);
+  const [started, setStarted] = useState(true);
   const [trackingFound, setTrackingFound] = useState(false);
   const [muted, setMuted] = useState(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
